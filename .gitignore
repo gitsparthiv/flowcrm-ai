@@ -1,5 +1,6 @@
 # Internal instructions and secret local files
 .agent_instructions.md
+.interview_prep.md
 .agent.env
 .env
 *.mp4

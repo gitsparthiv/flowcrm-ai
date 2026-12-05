@@ -62,14 +62,9 @@ https://github.com/user-attachments/assets/16910c1d-cb66-4188-b083-58fa29304c70
 24. [Challenges & Solutions](#challenges--solutions)
 25. [Future Improvements](#future-improvements)
 26. [Known Limitations](#known-limitations)
-27. [Discrepancies Found](#discrepancies-found)
-28. [Git Workflow](#git-workflow)
-29. [Code Quality & Best Practices](#code-quality--best-practices)
-30. [Resume Description](#resume-description)
-31. [Interview Talking Points](#interview-talking-points)
-32. [Glossary](#glossary)
-33. [License](#license)
-34. [Contributing & Contributors](#contributing--contributors)
+27. [Glossary](#glossary)
+28. [License](#license)
+29. [Contributing & Contributors](#contributing--contributors)
 
 ---
 
@@ -909,105 +904,6 @@ This runs `vite build`; the production-ready static assets are output to `fronte
 - **No pagination on list endpoints** — `companies`, `leads`, and `trial-users` always return every row
 - The Sales Rep "login" accepts any numeric ID with no check that it corresponds to a real rep
 
-## Discrepancies Found
-
-For transparency, here is what differed between the project's stated intent and what the code actually does:
-
-1. The product is branded **"FlowCRM AI"** in the UI (login screen, sidebar, hero text), while the GitHub repository and root `README.md` call it **AI_CRM** — this documentation uses both names.
-2. The root `README.md` in the repository is the generic Vite/React scaffolding text plus basic clone/setup steps — it does not describe the CRM, its features, or its API at all. This document replaces it as the primary project documentation.
-3. **[RESOLVED]** `SalesDashboard.jsx` previously lacked dedicated backend telemetry and fell back to zeros. This was resolved by implementing a dedicated `GET /api/dashboard/sales/:salesRepId` service endpoint dynamically calculating trial accounts, rep conversion rate, monthly quota attainment, and attributed meetings.
-4. The placeholder Copilot chat widget has been decoupled from the production UI (`App.jsx`) to eliminate non-functional placeholders, keeping the interface focused entirely on verified Gemini batch inference recommendations.
-5. "Reports & Insights" exists as page components with static/mock data (`SalesReports.jsx` literally uses a CSS class named `fake-chart`); it does not reflect real data.
-6. The git commit history shows contributions from **two GitHub identities**, not one — worth confirming your own share of the work before using project-wide resume bullets.
-
-## Git Workflow
-
-The repository's commit history (54 commits on `main`, with several "Merge branch 'main' of ..." commits) shows a workflow of direct commits to `main` interleaved with periodic merges from a second contributor's pushes — there is no evidence of long-lived feature branches, pull request review, or CI in the current repository. **Recommended workflow going forward:**
-
-```text
-feature branch
-     ↓
-development
-     ↓
-manual/automated testing
-     ↓
-pull request + review
-     ↓
-main
-     ↓
-deployment (Render / static host)
-```
-
-## Code Quality & Best Practices
-
-**What's actually followed:**
-- Consistent route → controller → service layering on the backend
-- Reusable, prop-driven React components (`StatCard`, `Pipeline`, `CompaniesTable`, `Followups` are all reused between the Manager and Sales Rep dashboards with different props)
-- A shared `fetchAPI()` wrapper on the frontend, and a shared `pg.Pool` on the backend, instead of duplicating connection/fetch setup
-- Environment-based configuration for all credentials
-- Meaningful, descriptive naming throughout services and components (`getPipelineStages`, `validateRecommendation`, `fetchCompanyDetails`)
-- Git used with descriptive, incremental commit messages
-
-**Where the codebase could improve:**
-- Several components bypass the shared `api.js` service layer and hardcode the deployed backend URL directly (`Followups.jsx`, `DemoBookingForm.jsx`, `NegotiationBookingForm.jsx`) — this should be consolidated
-- No shared error-handling or validation middleware on the backend — each controller repeats the same try/catch shape
-- No PropTypes/TypeScript on the frontend, so prop shapes are implicit
-- Inline styles are mixed with class-based CSS throughout the overlay components, rather than one consistent approach
-- Dead code exists (the unused `openai` dependency; the unreachable `Insights.jsx` page)
-
-## Resume Description
-
-- Built a full-stack CRM (React 19 + Vite frontend, Node.js/Express 5 backend, PostgreSQL) with a five-stage sales pipeline, customer/company management, and role-differentiated Manager and Sales Rep views.
-- Designed and implemented an AI recommendation pipeline using Google Gemini: a rules-constrained prompt generates structured next-best-action recommendations (channel, priority, confidence, and conversion estimate) from a customer's trial usage and activity history, with server-side validation to guarantee schema-safe output before persistence.
-- Implemented a layered Express backend (routes → controllers → services) with parameterized PostgreSQL queries across 8 related tables, and a React frontend with a shared `fetch`-based API layer and consistent loading/error/retry states across every data-driven component.
-
-## Interview Talking Points
-
-**1. Why did you choose React with no routing library?**
-The app has a small, fixed set of top-level views, so a simple `activePage` state variable in `App.jsx` was enough to avoid the overhead of `react-router-dom` for a project this size. A larger version of this app would benefit from adding one, especially to fix navigation edge cases like the missing "Companies" page.
-
-**2. Why did you separate the AI recommendation generation from the API instead of calling Gemini on page load?**
-Generating a recommendation per customer means one LLM call per customer, with retry/backoff logic for rate limits — that's far too slow and fragile to run synchronously inside a web request. Running it as a standalone batch script that writes results to the database keeps the user-facing API fast, and the dashboard simply reads whatever was last generated.
-
-**3. How does data flow from the database to the UI?**
-A component calls a function in `services/api.js`, which does a `fetch` to an Express route; the route delegates to a controller, which calls a service function that runs parameterized SQL against PostgreSQL; the JSON result flows back up and is stored in the component's local state, which drives a loading → data/error render.
-
-**4. How did you handle errors?**
-Backend controllers wrap every service call in try/catch and respond with a JSON `{ message }` and an appropriate status code (though I know `getCompanyDetails`'s "not found" case currently returns `500` instead of `404`, which I'd fix first). On the frontend, every data-fetching component follows the same loading/error/retry pattern.
-
-**5. How does authentication work?**
-It doesn't yet — the login screen is a role picker with no credential verification, and there's no session or token issued. It's the single biggest gap between this being a demo and being production-ready, and I can walk through exactly what I'd add (hashed passwords or a managed auth provider, a JWT or session cookie, and server-side authorization tied to that identity instead of a client-supplied `salesRepId`).
-
-**6. How did you implement role-based access?**
-Currently at the presentation layer only: the client stores a role and, for sales reps, an ID, and passes that ID as a URL parameter that the SQL layer filters on. I'd want to move that check server-side, driven by a verified session, before calling this production-ready.
-
-**7. How does the sales pipeline work?**
-`current_stage` on each customer row is one of five fixed values. A single query pulls all active customers (optionally filtered by rep), and the service function buckets them into the five stages in JavaScript rather than running five separate queries.
-
-**8. Why does the AI prompt look so long and rule-heavy?**
-Because I needed the model's output to be directly consumable by the UI without post-processing — a fixed enum for `followup_type`/`priority`/`meeting_type`, and a strict JSON shape. The explicit worked examples ("CORRECT" vs. "INCORRECT") in the prompt noticeably reduced malformed or inconsistent output compared to a shorter prompt.
-
-**9. What happens if the AI returns something invalid?**
-`validateRecommendation()` checks every field against its allowed values/range and substitutes a safe default (e.g. `Medium` priority, a 50% confidence score) if the model returns something out of spec, so a bad LLM response can never corrupt the recommendations table with an unexpected value.
-
-**10. How would you scale this application?**
-Add server-side pagination on the list endpoints, add indexes on the columns that are filtered on in nearly every query (`sales_rep_id`, `current_stage`, `customer_id`), move the AI batch job to a proper job queue with per-customer retry instead of an in-process loop, and add caching for the dashboard stats.
-
-**11. What's the biggest architectural weakness right now?**
-The lack of real authentication/authorization — the app currently trusts whatever role and ID the client claims. Everything else (the pipeline, the AI recommendations, the layered backend) is solid, but this is the gap I'd close first before treating this as anything beyond a demo.
-
-**12. Why is there a mismatch between what the frontend calls and what the backend implements?**
-The frontend's service layer was written somewhat ahead of the backend — functions like `companiesAPI.create` or `pipelineAPI.moveDeal` were scaffolded for features that were planned but not yet built on the server. It's a good example of why I'd want contract tests or a shared API schema (e.g. OpenAPI) going forward, to catch that drift automatically.
-
-**13. What would you improve if you had more time?**
-In order: real auth, fixing the AI Copilot and email generation to actually call Gemini, filling in the missing backend endpoints the frontend already expects, and adding a test suite.
-
-**14. Why use PostgreSQL instead of a NoSQL database?**
-The data is inherently relational — a customer has trials, activity logs, follow-up history, and recommendations, all naturally modeled as foreign-key relationships that get joined together (most visibly in `getCompanyDetails`, which pulls from four related tables in one response).
-
-**15. How is the AI's output kept from being unpredictable in a business setting?**
-Two layers: the prompt itself heavily constrains the decision space with explicit rules and examples, and `validateRecommendation()` is a deterministic safety net that guarantees the final stored value always matches the schema the rest of the app expects, regardless of what the model actually returned.
-
 ## Glossary
 
 | Term | Meaning in this project |
@@ -1041,20 +937,3 @@ This project is set up as a straightforward personal/portfolio repository. To co
 3. Make your changes
 4. Commit with a clear message (`git commit -m "Add X"`)
 5. Open a pull request describing what changed and why
-
----
-
-## Things to add to the repository to strengthen this documentation
-
-1. **`.env.example`** with placeholder values for all six environment variables listed above (never commit real values)
-2. **Screenshots** in `docs/screenshots/` (see the [Screenshots](#screenshots) section for the recommended set)
-3. **Actual database schema** — export the real Supabase schema (`pg_dump --schema-only` or Supabase's schema export) so this document's reverse-engineered table list can be verified and completed with real types/constraints/indexes
-4. **A rewritten root `README.md`** — replace the current generic Vite scaffolding text with this document (or a link to it)
-5. **An `.gitignore` check** confirming `node_modules/` and `.env` stay excluded (already correct in `backend/`, worth double-checking `frontend/`)
-6. **Basic tests** — even a handful of `supertest` integration tests for the real endpoints would substantially strengthen this project for interviews
-7. **A short `CONTRIBUTING.md`** if this becomes a genuinely collaborative repo (git history shows two contributors already)
-8. **Fixed or removed dead links** in the frontend's service layer (either implement the missing endpoints or remove the corresponding UI actions so nothing silently fails)
-
-## Discrepancies Found (summary for quick reference)
-
-See the full [Discrepancies Found](#discrepancies-found) section above for details on: the product name mismatch (FlowCRM AI vs. AI_CRM), the unhelpful existing root README, the Sales Dashboard stat field mismatch, the non-functional AI Copilot/email generation, the static Reports/Insights pages, and the two-contributor git history.
