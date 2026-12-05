@@ -28,6 +28,12 @@
 
 ---
 
+## 🎥 Product Demo (75-Second Walkthrough)
+
+https://github.com/user-attachments/assets/16910c1d-cb66-4188-b083-58fa29304c70
+
+---
+
 ## Table of Contents
 
 1. [Project Overview](#project-overview)
